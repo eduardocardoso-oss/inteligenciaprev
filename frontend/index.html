@@ -7740,6 +7740,10 @@ body.tvx-tv #view-tv{animation:none!important;transform:none!important}
       <small id="tvxToolbarNote">Mês corrente, lido das mesmas planilhas do dashboard.</small>
     </div>
     <div class="tvx-toolbar-actions">
+      <label for="tvxMonth" style="font-size:12px;color:var(--muted)">Mês</label>
+      <select id="tvxMonth">
+        <option value="">Mês atual</option>
+      </select>
       <label for="tvxInterval" style="font-size:12px;color:var(--muted)">Troca a cada</label>
       <select id="tvxInterval">
         <option value="10">10 s</option>
@@ -20149,7 +20153,7 @@ function renderSlaOperacaoV461(){
 /* ============================================================
  * APRESENTAÇÃO TV (Resultados do Time) — v47.7
  * Capa, resumo do time e um slide por colaborador com o resultado do
- * mês corrente. Usa as mesmas bases e as mesmas regras de nome/data que
+ * mês corrente ou do mês escolhido no seletor "Mês" (v47.20). Usa as mesmas bases e as mesmas regras de nome/data que
  * o restante do dashboard (Checklist, Operação, Retificação, Créditos)
  * e se atualiza junto com o refresh automático de 2 minutos.
  * ============================================================ */
@@ -20213,8 +20217,10 @@ const TVX_TEAM=[
 
 const TVX={
   inited:false,index:0,count:0,paused:false,intervalMs:15000,elapsed:0,last:0,
-  monthKey:'',tv:false,fsByUs:false,urlHandled:false,wake:null,idleTimer:null,results:[]
+  monthKey:'',selectedMonth:'',monthOptionsSig:'',tv:false,fsByUs:false,urlHandled:false,wake:null,idleTimer:null,results:[]
 };
+
+const TVX_MONTH_MAX_OPTIONS=36;
 
 /* ---------- utilitários ---------- */
 
@@ -20227,6 +20233,39 @@ function tvxMonthLabel(key){
   if(!m)return '';
   const t=new Date(Number(m[1]),Number(m[2])-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   return t.charAt(0).toUpperCase()+t.slice(1);
+}
+
+// Mês exibido: o escolhido no seletor ou, sem escolha, o mês corrente.
+function tvxActiveMonthKey(){
+  return TVX.selectedMonth || tvxMonthKey();
+}
+
+// Meses com dados nas bases da TV (Operação, Retificação e Checklist), do mês
+// corrente para trás, sem meses futuros e limitados a TVX_MONTH_MAX_OPTIONS.
+function tvxAvailableMonths(){
+  const current=tvxMonthKey();
+  const keys=new Set([current]);
+  const add=v=>{const k=directorMonthKeyFromDate(v);if(k && k<=current)keys.add(k);};
+  (DATA.operacao||[]).forEach(r=>add(r['Data Finalização Revisão']));
+  (DATA.retificacao||[]).forEach(r=>add(r['Data Finalização Retificação']));
+  (DATA.checklist||[]).forEach(r=>add(r['Data Finalização Checkist'] || r['Data Finalização Checklist']));
+  if(TVX.selectedMonth)keys.add(TVX.selectedMonth);
+  return [...keys].sort().reverse().slice(0,TVX_MONTH_MAX_OPTIONS);
+}
+
+// Recria as opções só quando a lista muda, para não fechar o seletor aberto
+// durante o refresh automático.
+function tvxRenderMonthSelect(){
+  const select=document.getElementById('tvxMonth');
+  if(!select)return;
+  const months=tvxAvailableMonths();
+  const sig=months.join(',');
+  if(sig!==TVX.monthOptionsSig){
+    TVX.monthOptionsSig=sig;
+    select.innerHTML='<option value="">Mês atual ('+esc(tvxMonthLabel(tvxMonthKey()))+')</option>'+
+      months.map(k=>`<option value="${k}">${esc(tvxMonthLabel(k))}</option>`).join('');
+  }
+  select.value=TVX.selectedMonth;
 }
 
 function tvxFmt(v,kind){
@@ -20500,7 +20539,9 @@ function renderTvResultados(){
 
   tvxInitOnce();
 
-  const key=tvxMonthKey();
+  tvxRenderMonthSelect();
+
+  const key=tvxActiveMonthKey();
   if(TVX.monthKey && TVX.monthKey!==key){TVX.index=0;TVX.elapsed=0;}
   TVX.monthKey=key;
 
@@ -20519,7 +20560,7 @@ function renderTvResultados(){
   document.getElementById('tvxUpdated').textContent=tvxUpdatedText();
   document.getElementById('tvxToolbarMonth').textContent='Resultados do Time · '+label;
   document.getElementById('tvxToolbarNote').textContent=
-    'Mês corrente. '+tvxUpdatedText()+'; atualiza sozinho a cada 2 minutos.';
+    (TVX.selectedMonth ? 'Mês escolhido: '+label+'. ' : 'Mês corrente. ')+tvxUpdatedText()+'; atualiza sozinho a cada 2 minutos.';
 
   document.getElementById('tvxCheckBody').innerHTML=results.map(r=>`
     <tr>
@@ -20701,6 +20742,15 @@ function tvxInitOnce(){
       if(!TVX_INTERVALS.includes(s))return;
       TVX.intervalMs=s*1000;
       try{localStorage.setItem(TVX_INTERVAL_KEY,String(s));}catch(e){}
+    });
+  }
+
+  const monthSelect=document.getElementById('tvxMonth');
+  if(monthSelect){
+    monthSelect.addEventListener('change',()=>{
+      const v=monthSelect.value;
+      TVX.selectedMonth=/^\d{4}-\d{2}$/.test(v) ? v : '';
+      renderTvResultados();
     });
   }
 
