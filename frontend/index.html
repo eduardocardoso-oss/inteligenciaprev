@@ -20210,8 +20210,7 @@ const TVX_TEAM=[
   {name:'Letícia Oliveira',short:'Letícia O.',kind:'operacao',match:tvxNameIs('leticia','leticia oliveira'),retMatch:tvxNameIs('leticia oliveira')},
   {name:'Brenda Guterres',short:'Brenda',kind:'operacao',match:tvxNameIs('brenda','brenda guterres'),retMatch:tvxNameIs('brenda','brenda guterres')},
   {name:'Mayan Sampaio',short:'Mayan',kind:'revisao',match:v=>isMayanReviewerV314(v)},
-  {name:'Ellen Rogowski',short:'Ellen',kind:'retificacao',match:tvxNameIs('ellen','ellen rogowski')},
-  {name:'Letícia da Silva',short:'Letícia S.',kind:'retificacao',match:tvxNameIs('leticia','leticia da silva','leticia silva','leticia santos')},
+  // Ellen Rogowski e Letícia da Silva (Retificação) saíram da apresentação na v47.22.
   {name:'Igor Paz',short:'Igor',kind:'roboStudio'}
 ];
 
@@ -20494,7 +20493,7 @@ function tvxSummaryHtml(results){
   return `
     <section class="tvx-slide">
       <h2 class="tvx-sum-title">Visão geral do time</h2>
-      <div class="tvx-sum-grid">
+      <div class="tvx-sum-grid" style="grid-template-columns:repeat(${Math.max(1,Math.ceil(results.length/2))},1fr)">
         ${results.map(r=>`
           <div class="tvx-sum-card n${r.metrics.length}">
             <div class="tvx-sum-name">${esc(r.person.name)}</div>
