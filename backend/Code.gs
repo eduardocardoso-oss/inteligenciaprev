@@ -1,5 +1,5 @@
 const SPREADSHEET_ID = '1D1gQe09kytZ5GYBEzCySNl5ICNq7cwCaBNLmm7KP9kU';
-const BACKEND_VERSION = 'v47.6-SEM-PROCURACAO-SEPARADO';
+const BACKEND_VERSION = 'v47.21-CHECK-CREDITOS';
 
 const COLABORADORES_ATIVOS = [
   'Luiz Neto',
@@ -602,7 +602,8 @@ const OVERVIEW_STOCK_UPDATE_LABELS_V362={
   operacao:'Operação',
   fim:'Fim',
   retificacao:'Retificação',
-  prazoValidacao:'Prazo de Validação'
+  prazoValidacao:'Prazo de Validação',
+  creditos:'Créditos'
 };
 
 function overviewStockUpdatesV362_() {
