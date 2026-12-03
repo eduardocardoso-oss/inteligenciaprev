@@ -7983,6 +7983,49 @@ body.tvx-tv #view-tv{animation:none!important;transform:none!important}
   </div>
 </div>
 
+<div class="modal-bg" id="ckConcluirModalV4723">
+  <div class="modal" style="width:min(480px,100%)">
+    <div class="modal-head">
+      <h3>Concluir Checklist</h3>
+      <button class="x" type="button" onclick="closeCkConcluirModalV4723()">×</button>
+    </div>
+
+    <div class="form" style="grid-template-columns:1fr">
+      <div class="field full">
+        <p style="margin:0;line-height:1.5">
+          Job <b id="ckConcluirJobV4723"></b>
+          <span id="ckConcluirEmpresaV4723"></span>
+        </p>
+        <div class="field-hint" id="ckConcluirPerfilInfoV4723" style="margin-top:6px"></div>
+      </div>
+
+      <div class="field full" id="ckConcluirPerfilWrapV4723">
+        <label for="ckConcluirPerfilV4723">Perfil da empresa (obrigatório para concluir)</label>
+        <select id="ckConcluirPerfilV4723" onchange="updateCkConcluirBtnV4723()">
+          <option value="">Selecione...</option>
+          <option value="Sim">Sim</option>
+          <option value="Não">Não</option>
+        </select>
+      </div>
+
+      <div style="grid-column:1/-1">
+        <p style="margin:0 0 8px;line-height:1.5;font-weight:700">
+          Você também lançou essa movimentação no Project?
+        </p>
+        <label style="display:flex;gap:10px;align-items:center;cursor:pointer">
+          <input type="checkbox" id="ckConcluirProjectV4723" onchange="updateCkConcluirBtnV4723()" style="width:18px;height:18px;margin:0;flex:none">
+          <span>Sim, já lancei no Project</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn secondary" type="button" onclick="closeCkConcluirModalV4723()">Cancelar</button>
+      <button class="btn primary" type="button" id="ckConcluirBtnV4723" onclick="confirmCkConcluirModalV4723()" disabled>Concluir Checklist</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="opSituacaoConfirmModalV4718">
   <div class="modal" style="width:min(460px,100%)">
     <div class="modal-head">
@@ -13035,6 +13078,10 @@ function filterChecklist(){
                     class="checklist-status-select ${checklistStatusClassV23(r['Status'])}"
                     data-row="${Number(r.__row)}"
                     data-step="Status"
+                    data-job="${esc(r['Número do Job']||'')}"
+                    data-empresa="${esc(r['Nome da Empresa']||'')}"
+                    data-prev="${esc(r['Status']||'')}"
+                    data-perfil="${esc(ckPerfilValueV4723(r['__perfil']))}"
                     onchange="alterarStatusChecklistDiretoV23(this)"
                   >
                     ${checklistStatusOptionsV23(r['Status'])}
@@ -13058,6 +13105,10 @@ function filterChecklist(){
                     class="checklist-status-select"
                     data-row="${Number(r.__row)}"
                     data-ck-field="Perfil"
+                    data-job="${esc(r['Número do Job']||'')}"
+                    data-empresa="${esc(r['Nome da Empresa']||'')}"
+                    data-prev="${esc(ckPerfilValueV4723(r['__perfil']))}"
+                    data-status="${esc(r['Status']||'')}"
                     onchange="alterarCampoChecklistV41(this)"
                     title="Ao selecionar Não, o Checklist será concluído automaticamente"
                   >
@@ -13193,7 +13244,183 @@ function checklistAnalystOptionsV415(current){
   );
 }
 
+/* ---------- Concluir Checklist: Perfil + Project (v47.23) ----------
+ * Antes de concluir um Checklist (Status = Concluído, ou Perfil = Não, que
+ * conclui sozinho no backend), um modal pede o Perfil quando ele ainda não
+ * está marcado e a confirmação de que a movimentação foi lançada no Project.
+ * Cancelar devolve o select ao valor anterior sem gravar nada.
+ */
+let CK_CONCLUIR_CONTEXT_V4723=null;
+
+function ckPerfilValueV4723(v){
+  const n=norm(v);
+  if(n==='sim')return 'Sim';
+  if(n==='nao')return 'Não';
+  return '';
+}
+
+function openCkConcluirModalV4723(context){
+  CK_CONCLUIR_CONTEXT_V4723=context;
+
+  const perfil=ckPerfilValueV4723(context.perfil);
+  context.precisaPerfil=!perfil;
+
+  const set=(id,v)=>{
+    const node=document.getElementById(id);
+    if(node)node.textContent=v;
+  };
+
+  const empresa=String(context.empresa||'').trim();
+  set('ckConcluirJobV4723',String(context.job||'').trim()||'(sem número)');
+  set('ckConcluirEmpresaV4723',empresa ? '— '+empresa : '');
+  set(
+    'ckConcluirPerfilInfoV4723',
+    perfil
+      ? 'Perfil: '+perfil+(context.motivo==='perfilNao' ? ' (com Perfil = Não, o Checklist é concluído automaticamente)' : '')
+      : ''
+  );
+
+  const wrap=document.getElementById('ckConcluirPerfilWrapV4723');
+  if(wrap)wrap.style.display=context.precisaPerfil ? '' : 'none';
+
+  const sel=document.getElementById('ckConcluirPerfilV4723');
+  if(sel)sel.value='';
+
+  const chk=document.getElementById('ckConcluirProjectV4723');
+  if(chk)chk.checked=false;
+
+  updateCkConcluirBtnV4723();
+
+  document
+    .getElementById('ckConcluirModalV4723')
+    ?.classList.add('show');
+
+  setTimeout(
+    ()=>document.getElementById(
+      context.precisaPerfil ? 'ckConcluirPerfilV4723' : 'ckConcluirProjectV4723'
+    )?.focus(),
+    50
+  );
+}
+
+function updateCkConcluirBtnV4723(){
+  const context=CK_CONCLUIR_CONTEXT_V4723;
+  const btn=document.getElementById('ckConcluirBtnV4723');
+  if(!btn)return;
+
+  const project=!!document.getElementById('ckConcluirProjectV4723')?.checked;
+  const perfil=String(document.getElementById('ckConcluirPerfilV4723')?.value||'');
+
+  btn.disabled=!context || !project || (context.precisaPerfil && !perfil);
+}
+
+function closeCkConcluirModalV4723(){
+  document
+    .getElementById('ckConcluirModalV4723')
+    ?.classList.remove('show');
+
+  const context=CK_CONCLUIR_CONTEXT_V4723;
+  CK_CONCLUIR_CONTEXT_V4723=null;
+
+  if(context && context.onCancel){
+    context.onCancel();
+  }
+}
+
+function confirmCkConcluirModalV4723(){
+  const context=CK_CONCLUIR_CONTEXT_V4723;
+  if(!context)return;
+
+  const btn=document.getElementById('ckConcluirBtnV4723');
+  if(btn && btn.disabled)return;
+
+  const perfil=context.precisaPerfil
+    ? String(document.getElementById('ckConcluirPerfilV4723')?.value||'')
+    : '';
+
+  document
+    .getElementById('ckConcluirModalV4723')
+    ?.classList.remove('show');
+
+  CK_CONCLUIR_CONTEXT_V4723=null;
+  context.onConfirm(perfil);
+}
+
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape' && CK_CONCLUIR_CONTEXT_V4723){
+    closeCkConcluirModalV4723();
+  }
+});
+
+// Grava o Perfil escolhido no modal e, em seguida, conclui o Checklist.
+// Com Perfil = Não o backend já conclui e preenche a data, então não há
+// segunda chamada.
+function salvarPerfilEConcluirChecklistV4723(el,perfil){
+  const row=Number(el.dataset.row);
+  if(!row)return;
+
+  el.disabled=true;
+  setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(()=>{
+      if(norm(perfil)==='nao'){
+        el.disabled=false;
+        setLoading(false);
+        toast('Perfil = Não salvo e Checklist concluído.');
+        loadData();
+        return;
+      }
+
+      enviarStatusChecklistV4723(el);
+    })
+    .withFailureHandler(err=>{
+      el.disabled=false;
+      setLoading(false);
+
+      const msg=
+        err && err.message
+          ? err.message
+          : String(err||'Erro desconhecido');
+
+      toast('Erro ao salvar Perfil: '+msg+'. O Checklist não foi concluído.');
+      loadData();
+    })
+    .alterarCampoChecklistV41(
+      row,
+      'Perfil',
+      perfil,
+      AUTH_TOKEN
+    );
+}
+
 function alterarCampoChecklistV41(el){
+  const field=String(el.dataset.ckField||'').trim();
+  const value=String(el.value||'').trim();
+
+  // Perfil = Não conclui o Checklist no backend: pede a confirmação do Project.
+  if(
+    field==='Perfil' &&
+    norm(value)==='nao' &&
+    !done(el.dataset.status||'')
+  ){
+    const anterior=String(el.dataset.prev||'');
+
+    openCkConcluirModalV4723({
+      job:el.dataset.job,
+      empresa:el.dataset.empresa,
+      perfil:'Não',
+      motivo:'perfilNao',
+      onConfirm:()=>enviarCampoChecklistV4723(el),
+      onCancel:()=>{ el.value=anterior; }
+    });
+    return;
+  }
+
+  enviarCampoChecklistV4723(el);
+}
+
+function enviarCampoChecklistV4723(el){
   const row=Number(el.dataset.row);
   const field=String(el.dataset.ckField||'').trim();
   const value=String(el.value||'').trim();
@@ -13237,6 +13464,30 @@ function alterarCampoChecklistV41(el){
 }
 
 window.alterarStatusChecklistDiretoV23=function(el){
+  const anterior=String(el.dataset.prev||'');
+  const novo=String(el.value||'');
+
+  if(done(novo) && !done(anterior)){
+    openCkConcluirModalV4723({
+      job:el.dataset.job,
+      empresa:el.dataset.empresa,
+      perfil:el.dataset.perfil||'',
+      onConfirm:perfil=>{
+        if(perfil){
+          salvarPerfilEConcluirChecklistV4723(el,perfil);
+        }else{
+          enviarStatusChecklistV4723(el);
+        }
+      },
+      onCancel:()=>{ el.value=anterior||'Pendente'; }
+    });
+    return;
+  }
+
+  enviarStatusChecklistV4723(el);
+};
+
+function enviarStatusChecklistV4723(el){
   const row=Number(el.dataset.row);
   const step=el.dataset.step;
   const status=el.value;
@@ -13294,7 +13545,7 @@ window.alterarStatusChecklistDiretoV23=function(el){
       status,
       AUTH_TOKEN
     );
-};
+}
 
 const opDeadlineFilter={
   mode:'include',
